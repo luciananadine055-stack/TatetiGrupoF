@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tateti - 3 en Raya</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .container {
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+        }
+
+        .game-info {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f7f7f7;
+            border-radius: 10px;
+        }
+
+        .current-player {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .player-x {
+            color: #e74c3c;
+        }
+
+        .player-o {
+            color: #3498db;
+        }
+
+        .phase-info {
+            font-size: 1.1em;
+            color: #666;
+            margin-top: 10px;
+        }
+
+        .pieces-left {
+            font-size: 1em;
+            color: #888;
+            margin-top: 5px;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 120px);
+            grid-template-rows: repeat(3, 120px);
+            gap: 10px;
+            margin: 20px auto;
+            justify-content: center;
+        }
+
+        .cell {
+            width: 120px;
+            height: 120px;
+            background: #f0f0f0;
+            border: 3px solid #ddd;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .cell:hover {
+            background: #e8e8e8;
+            transform: scale(1.05);
+        }
+
+        .cell.selected {
+            background: #fff3cd;
+            border-color: #ffc107;
+            box-shadow: 0 0 20px rgba(255, 193, 7, 0.5);
+        }
+
+        .cell.movable {
+            background: #d1ecf1;
+            border-color: #17a2b8;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .cell.x {
+            color: #e74c3c;
+        }
+
+        .cell.o {
+            color: #3498db;
+        }
+
+        .cell.winner {
+            background: #d4edda;
+            border-color: #28a745;
+            animation: winner-flash 0.5s ease-in-out 3;
+        }
+
+        @keyframes winner-flash {
+            0%, 100% { background: #d4edda; }
+            50% { background: #28a745; }
+        }
+
+        .controls {
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 1.1em;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .message {
+            margin-top: 20px;
+            font-size: 1.2em;
+            color: #333;
+            min-height: 30px;
+            font-weight: bold;
+        }
+
+        .winner-message {
+            color: #28a745;
+            font-size: 1.5em;
+            animation: bounce 0.5s ease-in-out 2;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Tateti - 3 en Raya</h1>
+        
+        <div class="game-info">
+            <div class="current-player">
+                Turno: <span id="current-player" class="player-x">Jugador X</span>
+            </div>
+            <div class="phase-info" id="phase-info">
+                Fase de colocación - Coloca tus fichas en el tablero
+            </div>
+            <div class="pieces-left" id="pieces-left">
+                Fichas restantes - X: 3 | O: 3
+            </div>
+        </div>
+
+        <div class="board" id="board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+        </div>
+
+        <div class="message" id="message"></div>
+
+        <div class="controls">
+            <button id="reset-btn">🔄 Nuevo Juego</button>
+        </div>
+    </div>
+
+    <script>
+        const board = ['', '', '', '', '', '', '', '', ''];
+        let currentPlayer = 'X';
+        let piecesPlaced = { X: 0, O: 0 };
+        let gamePhase = 'placement'; // 'placement' o 'movement'
+        let selectedCell = null;
+        let gameActive = true;
+
+        const cells = document.querySelectorAll('.cell');
+        const currentPlayerDisplay = document.getElementById('current-player');
+        const phaseInfo = document.getElementById('phase-info');
+        const piecesLeftDisplay = document.getElementById('pieces-left');
+        const messageDisplay = document.getElementById('message');
+        const resetBtn = document.getElementById('reset-btn');
+
+        const winningCombinations = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // horizontales
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // verticales
+            [0, 4, 8], [2, 4, 6]              // diagonales
+        ];
+
+        // Casillas adyacentes para cada posición
+        const adjacentCells = {
+            0: [1, 3, 4],
+            1: [0, 2, 3, 4, 5],
+            2: [1, 4, 5],
+            3: [0, 1, 4, 6, 7],
+            4: [0, 1, 2, 3, 5, 6, 7, 8],
+            5: [1, 2, 4, 7, 8],
+            6: [3, 4, 7],
+            7: [3, 4, 5, 6, 8],
+            8: [4, 5, 7]
+        };
+
+        function initGame() {
+            board.fill('');
+            currentPlayer = 'X';
+            piecesPlaced = { X: 0, O: 0 };
+            gamePhase = 'placement';
+            selectedCell = null;
+            gameActive = true;
+            
+            cells.forEach(cell => {
+                cell.textContent = '';
+                cell.className = 'cell';
+            });
+            
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            currentPlayerDisplay.textContent = `Jugador ${currentPlayer}`;
+            currentPlayerDisplay.className = currentPlayer === 'X' ? 'player-x' : 'player-o';
+            
+            if (gamePhase === 'placement') {
+                const xLeft = 3 - piecesPlaced.X;
+                const oLeft = 3 - piecesPlaced.O;
+                phaseInfo.textContent = 'Fase de colocación - Coloca tus fichas en el tablero';
+                piecesLeftDisplay.textContent = `Fichas restantes - X: ${xLeft} | O: ${oLeft}`;
+            } else {
+                phaseInfo.textContent = 'Fase de movimiento - Mueve tus fichas a casillas adyacentes';
+                piecesLeftDisplay.textContent = 'Selecciona una ficha tuya para moverla';
+            }
+        }
+
+        function handleCellClick(e) {
+            if (!gameActive) return;
+            
+            const index = parseInt(e.target.dataset.index);
+            
+            if (gamePhase === 'placement') {
+                handlePlacement(index);
+            } else {
+                handleMovement(index);
+            }
+        }
+
+        function handlePlacement(index) {
+            if (board[index] !== '') {
+                messageDisplay.textContent = '❌ Esta casilla ya está ocupada';
+                return;
+            }
+            
+            if (piecesPlaced[currentPlayer] >= 3) {
+                return;
+            }
+            
+            board[index] = currentPlayer;
+            cells[index].textContent = currentPlayer;
+            cells[index].classList.add(currentPlayer.toLowerCase());
+            piecesPlaced[currentPlayer]++;
+            
+            messageDisplay.textContent = '';
+            
+            if (checkWinner()) {
+                return;
+            }
+            
+            if (piecesPlaced.X === 3 && piecesPlaced.O === 3) {
+                gamePhase = 'movement';
+                messageDisplay.textContent = '🎯 ¡Todas las fichas colocadas! Ahora puedes moverlas';
+            }
+            
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            updateDisplay();
+        }
+
+        function handleMovement(index) {
+            if (selectedCell === null) {
+                // Seleccionar una ficha
+                if (board[index] === currentPlayer) {
+                    selectedCell = index;
+                    cells[index].classList.add('selected');
+                    highlightAdjacentCells(index);
+                    messageDisplay.textContent = '✨ Selecciona una casilla adyacente vacía';
+                } else if (board[index] === '') {
+                    messageDisplay.textContent = '❌ Debes seleccionar una de tus fichas';
+                } else {
+                    messageDisplay.textContent = '❌ Esa ficha no es tuya';
+                }
+            } else {
+                // Mover la ficha seleccionada
+                if (index === selectedCell) {
+                    // Deseleccionar
+                    cells[selectedCell].classList.remove('selected');
+                    clearHighlights();
+                    selectedCell = null;
+                    messageDisplay.textContent = '';
+                } else if (board[index] === '' && adjacentCells[selectedCell].includes(index)) {
+                    // Mover la ficha
+                    board[index] = currentPlayer;
+                    board[selectedCell] = '';
+                    
+                    cells[index].textContent = currentPlayer;
+                    cells[index].classList.add(currentPlayer.toLowerCase());
+                    cells[selectedCell].textContent = '';
+                    cells[selectedCell].className = 'cell';
+                    
+                    clearHighlights();
+                    selectedCell = null;
+                    messageDisplay.textContent = '';
+                    
+                    if (checkWinner()) {
+                        return;
+                    }
+                    
+                    currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+                    updateDisplay();
+                } else {
+                    messageDisplay.textContent = '❌ Movimiento inválido - Elige una casilla adyacente vacía';
+                }
+            }
+        }
+
+        function highlightAdjacentCells(index) {
+            adjacentCells[index].forEach(adjIndex => {
+                if (board[adjIndex] === '') {
+                    cells[adjIndex].classList.add('movable');
+                }
+            });
+        }
+
+        function clearHighlights() {
+            cells.forEach(cell => {
+                cell.classList.remove('selected', 'movable');
+            });
+        }
+
+        function checkWinner() {
+            for (let combination of winningCombinations) {
+                const [a, b, c] = combination;
+                if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+                    gameActive = false;
+                    cells[a].classList.add('winner');
+                    cells[b].classList.add('winner');
+                    cells[c].classList.add('winner');
+                    messageDisplay.innerHTML = `<div class="winner-message">🎉 ¡Jugador ${board[a]} gana! 🎉</div>`;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        cells.forEach(cell => {
+            cell.addEventListener('click', handleCellClick);
+        });
+
+        resetBtn.addEventListener('click', initGame);
+
+        initGame();
+    </script>
+</body>
+</html>
